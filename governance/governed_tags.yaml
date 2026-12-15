@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# GOVERNED TAG TAXONOMY (requirement: "governed tags")
+# Created by: jobs/02_apply_tag_policies.py. Tag policies are account-wide: the job adds missing keys/values, never removes one.
+#   assigners: only these groups may ASSIGN the tag (tag policy rule set, set by the job)
+#   propagate: informational (tag propagation is part of Point 3)
+# ---------------------------------------------------------------------------
+governed_tags:
+  - key: pii
+    description: "Direct personal identifiers (GDPR Art.4(1) / LGPD Art.5(I) / HIPAA identifiers)"
+    values: [name, email, phone, national_id, dob, address]
+    assigners: [hxg_data_admins]
+    propagate: true
+  - key: phi
+    description: "Protected health information (HIPAA) / special-category health data (GDPR Art.9, LGPD Art.11)"
+    values: [diagnosis, mrn, clinical_note]
+    assigners: [hxg_data_admins]
+    propagate: true
+  - key: geo_region
+    description: "Marks the data-residency region column; drives row filters"
+    values: [region]
+    assigners: [hxg_data_admins]
+    propagate: true
+  - key: data_classification
+    description: "Securable sensitivity level"
+    values: [public, internal, confidential, restricted]
+    propagate: false
+  - key: data_domain
+    description: "Owning business domain"
+    values: [customer, clinical, analytics, governance, acquisition, ai]
+    propagate: false
+  - key: regulation
+    description: "Regulation in scope for the securable"
+    values: [gdpr, lgpd, hipaa, multi]
+    propagate: false

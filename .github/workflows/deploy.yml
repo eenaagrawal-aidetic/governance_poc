@@ -1,0 +1,41 @@
+# Merge to main: rules -> create/update hxg_dev -> human approval (environment "prod") -> create/update hxg_prod.
+name: point2-deploy
+on:
+  push: { branches: [main] }
+  workflow_dispatch: {}
+
+concurrency: { group: point2-deploy, cancel-in-progress: false }
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+  DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml && python validate_governance.py
+
+  dev:
+    needs: rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle deploy -t dev
+      - run: databricks bundle run    -t dev governance_deploy          # creates / updates hxg_dev
+
+  prod:
+    needs: dev
+    runs-on: ubuntu-latest
+    environment: prod                                                   # required reviewers = the approval gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle deploy -t prod
+      - run: databricks bundle run    -t prod governance_deploy --params dry_run=true   # plan, visible in the log
+      - run: databricks bundle run    -t prod governance_deploy         # creates / updates hxg_prod + persona gate + drift

@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# CATALOG & SCHEMA LAYOUT  (requirement: "Catalog and schema layout")
+# Created by: jobs/01_apply_layout.py      Tags applied by: jobs/03_apply_tag_assignments.py
+# Rules: catalog = environment, schema = layer; owners are groups; prod is ISOLATED and bound to its workspace.
+# Change process: PR -> CI validation -> merge -> deploy dev -> approval -> deploy prod
+# ---------------------------------------------------------------------------
+naming_convention: "<business_unit>_<env>: hxg_dev, hxg_prod (target state adds hxg_stg)"
+
+catalogs:
+  - name: hxg_prod
+    environment: prod
+    owner: hxg_data_admins
+    comment: "Helix Health - PRODUCTION (governed from Git). RBAC + tag-driven ABAC. Writes only by hxg_etl_service."
+    isolation_mode: ISOLATED
+    bindings:                      # trial: the one workspace. Target: prod read-write + analytics workspace read-only
+      - { workspace: current, binding_type: BINDING_TYPE_READ_WRITE }
+    tags: { data_classification: confidential, regulation: multi }
+    schemas:
+      - { name: raw,       comment: "Bronze: data as received from source systems (CRM, EHR, claims).", tags: { data_classification: restricted } }
+      - { name: customer,  comment: "Silver: cleaned member master. Contains PII.", tags: { data_domain: customer, data_classification: restricted } }
+      - { name: clinical,  comment: "Silver: encounters. Contains PHI (HIPAA) / special-category data (GDPR Art.9).", tags: { data_domain: clinical, data_classification: restricted } }
+      - { name: analytics, comment: "Gold: aggregated KPIs and de-identified features for BI and data science.", tags: { data_domain: analytics, data_classification: internal } }
+      - { name: gov,       comment: "Governance objects: masking / row-filter functions, drift log.", tags: { data_domain: governance, data_classification: internal } }
+
+  - name: hxg_dev
+    environment: dev
+    owner: hxg_data_admins
+    comment: "Helix Health - DEVELOPMENT (governed from Git). Synthetic data only. Every change is applied here first."
+    isolation_mode: OPEN
+    bindings: []
+    tags: { data_classification: internal }
+    schemas:
+      - { name: raw,       comment: "Dev bronze",            tags: {} }
+      - { name: customer,  comment: "Dev silver - customer", tags: { data_domain: customer } }
+      - { name: clinical,  comment: "Dev silver - clinical", tags: { data_domain: clinical } }
+      - { name: analytics, comment: "Dev gold",              tags: { data_domain: analytics } }
+      - { name: gov,       comment: "Dev governance functions - policies are tested here first", tags: { data_domain: governance } }

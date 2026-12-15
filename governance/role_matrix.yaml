@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# ROLE MATRIX / RBAC (requirement: "personas and role matrix", "grants ... kept in bundles")
+# Created by: jobs/05_reconcile_grants.py
+#   missing grant -> GRANT (always)
+#   extra grant on an hxg_* group -> REVOKE only when the deploy runs with allow_destructive=true (else reported)
+#   grants to anyone else (e.g. an individual user) -> never touched, reported as drift
+# external_grants: additive, for securables this repo does not own (system catalog; needs a metastore admin once).
+# ---------------------------------------------------------------------------
+
+catalog_grants:
+  hxg_prod:
+    account users:       [BROWSE]          # everyone can discover tables (metadata), not read them
+    hxg_data_admins:     [USE CATALOG]
+    hxg_data_engineers:  [USE CATALOG]
+    hxg_etl_service:     [USE CATALOG]
+    hxg_analysts_eu:     [USE CATALOG]
+    hxg_analysts_us:     [USE CATALOG]
+    hxg_analysts_br:     [USE CATALOG]
+    hxg_data_scientists: [USE CATALOG]
+    hxg_auditors:        [USE CATALOG]
+  hxg_dev:
+    hxg_data_engineers:  [ALL PRIVILEGES]
+    hxg_etl_service:     [ALL PRIVILEGES]
+
+schema_grants:
+  hxg_prod.raw:
+    hxg_data_engineers:  [USE SCHEMA, SELECT]
+    hxg_etl_service:     [USE SCHEMA, SELECT, MODIFY, CREATE TABLE]
+  hxg_prod.customer:
+    hxg_data_admins:     [USE SCHEMA, SELECT]
+    hxg_data_engineers:  [USE SCHEMA, SELECT]
+    hxg_etl_service:     [USE SCHEMA, SELECT, MODIFY, CREATE TABLE]
+    hxg_analysts_eu:     [USE SCHEMA, SELECT]
+    hxg_analysts_us:     [USE SCHEMA, SELECT]
+    hxg_analysts_br:     [USE SCHEMA, SELECT]
+  hxg_prod.clinical:
+    hxg_data_admins:     [USE SCHEMA, SELECT]
+    hxg_data_engineers:  [USE SCHEMA, SELECT]
+    hxg_etl_service:     [USE SCHEMA, SELECT, MODIFY, CREATE TABLE]
+    hxg_analysts_eu:     [USE SCHEMA, SELECT]
+    hxg_analysts_us:     [USE SCHEMA, SELECT]
+    hxg_analysts_br:     [USE SCHEMA, SELECT]
+  hxg_prod.analytics:
+    hxg_data_engineers:  [USE SCHEMA, SELECT]
+    hxg_etl_service:     [USE SCHEMA, SELECT, MODIFY, CREATE TABLE]
+    hxg_analysts_eu:     [USE SCHEMA, SELECT]
+    hxg_analysts_us:     [USE SCHEMA, SELECT]
+    hxg_analysts_br:     [USE SCHEMA, SELECT]
+    hxg_data_scientists: [USE SCHEMA, SELECT]
+  hxg_prod.gov:
+    hxg_auditors:        [USE SCHEMA, SELECT]
+
+external_grants:
+  - { securable: CATALOG system,        principal: hxg_auditors, privileges: [USE CATALOG] }
+  - { securable: SCHEMA system.access,  principal: hxg_auditors, privileges: [USE SCHEMA, SELECT] }
+  - { securable: SCHEMA system.query,   principal: hxg_auditors, privileges: [USE SCHEMA, SELECT] }
+  - { securable: SCHEMA system.billing, principal: hxg_auditors, privileges: [USE SCHEMA, SELECT] }

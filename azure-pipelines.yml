@@ -1,0 +1,71 @@
+# Azure DevOps CI/CD for Point 2 (use this OR .github/workflows, not both). Same flow as GitHub Actions.
+# Variable group "hx-governance" (Pipelines > Library; mark the secret as secret):
+#   DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET (hx-cicd service principal, OAuth M2M),
+#   WAREHOUSE_ID, DATABRICKS_ACCOUNT_ID
+# Environment "hx-prod" (Pipelines > Environments) with an Approval check = the human gate before prod.
+#
+# Flow:  PR -> Validate (offline rules + bundle validate + dev dry run)
+#        merge to main -> Dev (create/update hxg_dev) -> [approval] -> Prod (plan, create/update hxg_prod, persona gate, drift)
+trigger:
+  branches: { include: [main] }
+pr:
+  branches: { include: [main] }
+
+variables:
+  - group: hx-governance
+  - name: BUNDLE_VARS
+    value: --var=warehouse_id=$(WAREHOUSE_ID) --var=account_id=$(DATABRICKS_ACCOUNT_ID)
+
+pool: { vmImage: ubuntu-latest }
+
+stages:
+  - stage: Validate
+    jobs:
+      - job: rules
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: "3.11" }
+          - script: pip install pyyaml && python validate_governance.py --render build/
+            displayName: Offline governance rules (fails the PR on any error)
+          - publish: build
+            artifact: rendered-governance
+            displayName: Publish rendered policy SQL + role matrix for reviewers
+          - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            displayName: Install Databricks CLI
+          - script: |
+              databricks bundle validate -t dev $(BUNDLE_VARS)
+              databricks bundle deploy   -t dev $(BUNDLE_VARS)
+              databricks bundle run      -t dev governance_deploy --params dry_run=true $(BUNDLE_VARS)
+            displayName: Bundle validate + dry run on dev (changes nothing)
+            env: { DATABRICKS_HOST: $(DATABRICKS_HOST), DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID), DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET) }
+
+  - stage: Dev
+    dependsOn: Validate
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: apply_dev
+        steps:
+          - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          - script: |
+              databricks bundle deploy -t dev $(BUNDLE_VARS)
+              databricks bundle run    -t dev governance_deploy $(BUNDLE_VARS)
+            displayName: Create / update hxg_dev
+            env: { DATABRICKS_HOST: $(DATABRICKS_HOST), DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID), DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET) }
+
+  - stage: Prod
+    dependsOn: Dev
+    jobs:
+      - deployment: apply_prod
+        environment: hx-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+                - script: |
+                    databricks bundle deploy -t prod $(BUNDLE_VARS)
+                    databricks bundle run    -t prod governance_deploy --params dry_run=true $(BUNDLE_VARS)
+                    databricks bundle run    -t prod governance_deploy $(BUNDLE_VARS)
+                  displayName: Create / update hxg_prod (plan, apply, persona gate, drift)
+                  env: { DATABRICKS_HOST: $(DATABRICKS_HOST), DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID), DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET) }

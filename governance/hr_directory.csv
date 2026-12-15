@@ -1,0 +1,10 @@
+email,display_name,department,idp_groups,status
+YOUR_EMAIL@example.com,Platform Admin (you),Data Platform,SG-DBX-HX-Data-Admins,active
+raj.mehta@helix-health.example,Raj Mehta,Data Engineering,SG-DBX-HX-Data-Engineers,active
+priya.sharma@helix-health.example,Priya Sharma,Analytics EU,SG-DBX-HX-Analysts-EU,active
+mark.johnson@helix-health.example,Mark Johnson,Analytics US,SG-DBX-HX-Analysts-US,active
+ana.souza@helix-health.example,Ana Souza,Care Coordination BR,SG-DBX-HX-Analysts-BR;SG-DBX-HX-PII-Cleared,active
+dr.lee@helix-health.example,Dr. Jordan Lee,Clinical US,SG-DBX-HX-Analysts-US;SG-DBX-HX-PII-Cleared;SG-DBX-HX-PHI-Cleared,active
+sam.okafor@helix-health.example,Sam Okafor,Data Science,SG-DBX-HX-Data-Scientists,active
+grace.muller@helix-health.example,Grace Muller,Privacy Office,SG-DBX-HX-Auditors,active
+tom.leaver@helix-health.example,Tom Leaver,Analytics EU,SG-DBX-HX-Analysts-EU,terminated

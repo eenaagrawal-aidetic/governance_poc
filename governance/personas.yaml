@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# PERSONAS (requirement: "personas", "SCIM groups from the identity provider")
+# Created by: jobs/00_apply_identity.py — every deploy, before anything else, so grants and owners have groups to point at.
+#
+#   groups              -> Databricks ACCOUNT groups (hxg_*). Created if missing, assigned to the workspace,
+#                          role groups get workspace + SQL entitlements. Grants and ABAC policies only ever name these.
+#   idp_group           -> the Microsoft Entra ID security group that supplies the PEOPLE for that hxg_* group.
+#                          The Entra group reaches the Databricks account through automatic identity management
+#                          (it is visible in the account console). The job then NESTS it inside its hxg_* group and
+#                          ASSIGNS it to this workspace - no manual "add group" in the workspace.
+#                          The job never edits who is in an Entra group: HR / Entra stays the source of truth.
+#   service_principals  -> machine identities and the TEST PERSONAS used to prove access (created with an OAuth
+#                          secret stored in secret scope `persona_secret_scope`). Never come from Entra.
+#   admin_members       -> who stewards hxg_data_admins (owner group). `deployer` = the identity running the deploy
+#                          (a person on a laptop, or the hx-cicd service principal in CI/CD).
+#
+# identity_source: entra (Azure) | csv (no IdP available: governance/hr_directory.csv is pushed through account SCIM)
+# ---------------------------------------------------------------------------
+identity_source: entra
+persona_secret_scope: hxg_personas
+
+admin_members: [deployer, hx-bootstrap]
+
+groups:
+  # ---- role groups: what you DO (drive GRANTs) ----
+  - { name: hxg_data_admins,     kind: role,      idp_group: SG-DBX-HX-Data-Admins,     description: "Platform/data stewards. Own catalogs, manage policies. Exempt from masks." }
+  - { name: hxg_data_engineers,  kind: role,      idp_group: SG-DBX-HX-Data-Engineers,  description: "Build pipelines. Full rights in dev, read-only + masked in prod." }
+  - { name: hxg_etl_service,     kind: role,      idp_group: null, can_write_prod: true, description: "Production pipeline identities. Only writer in prod. Exempt from masks." }
+  - { name: hxg_analysts_eu,     kind: role,      idp_group: SG-DBX-HX-Analysts-EU,     region: EU, description: "EU analysts. Row-filtered to EU (GDPR)." }
+  - { name: hxg_analysts_us,     kind: role,      idp_group: SG-DBX-HX-Analysts-US,     region: US, description: "US analysts. Row-filtered to US (HIPAA)." }
+  - { name: hxg_analysts_br,     kind: role,      idp_group: SG-DBX-HX-Analysts-BR,     region: BR, description: "Brazil analysts. Row-filtered to BR (LGPD)." }
+  - { name: hxg_data_scientists, kind: role,      idp_group: SG-DBX-HX-Data-Scientists, description: "Gold / de-identified data only." }
+  - { name: hxg_auditors,        kind: role,      idp_group: SG-DBX-HX-Auditors,        description: "Audit views and system tables. No business data." }
+  # ---- attribute groups: what you may SEE unmasked (drive ABAC EXCEPT lists) ----
+  - { name: hxg_pii_readers,     kind: attribute, idp_group: SG-DBX-HX-PII-Cleared,     description: "Cleared to see direct identifiers unmasked." }
+  - { name: hxg_phi_readers,     kind: attribute, idp_group: SG-DBX-HX-PHI-Cleared,     description: "Cleared to see PHI (diagnosis, MRN) unmasked." }
+
+service_principals:
+  - { name: hxg-sp-analyst-eu,     groups: [hxg_analysts_eu],                                    story: "Priya, EU analyst" }
+  - { name: hxg-sp-analyst-us,     groups: [hxg_analysts_us],                                    story: "Mark, US analyst" }
+  - { name: hxg-sp-care-coord-br,  groups: [hxg_analysts_br, hxg_pii_readers],                   story: "Ana, care coordinator" }
+  - { name: hxg-sp-clinician-us,   groups: [hxg_analysts_us, hxg_pii_readers, hxg_phi_readers],  story: "Dr. Lee, clinician" }
+  - { name: hxg-sp-data-scientist, groups: [hxg_data_scientists],                                story: "Sam, data scientist" }
+  - { name: hxg-sp-auditor,        groups: [hxg_auditors],                                       story: "Grace, auditor / DPO" }
+  - { name: hxg-sp-etl,            groups: [hxg_etl_service],                                    story: "Nightly pipeline" }

@@ -1,0 +1,110 @@
+# =============================================================================
+# Point 2 - Unity Catalog design as code (Declarative Automation Bundle)
+#
+# ONE deploy = ONE job run that CREATES the whole design from governance/*.yaml, in this order:
+#   00 identity    hxg_* groups, stewards, Entra ID groups (nested + assigned to the workspace), test personas
+#   01 layout      catalog, schemas, comments, group owners, prod ISOLATED + bound to the workspace
+#   02 tags        governed tag policies (allowed values, who may assign)
+#   03 sample data small synthetic dataset, only for tables that don't exist (seed_sample_data)
+#   04 classify    column tags from classification rules (pii / phi / geo_region)
+#   05 grants      role matrix (RBAC)
+#   06-07 funcs    masking / row-filter functions + unit tests
+#   08 policies    ABAC column masks and row filters
+#   09 personas    access tests as each persona (deployment gate, prod)
+#   10 drift       anything changed by hand -> logged; real drift fails the run
+# Missing things are always created. Revoke / drop / replace / untag only with allow_destructive=true.
+# Deploy dev first, then prod: scripts/deploy.ps1 | scripts/deploy.sh | .github/workflows | azure-pipelines.yml
+# =============================================================================
+bundle:
+  name: hxg_uc_design
+
+sync:
+  exclude: ["validate_governance.py", ".github/**", "azure-pipelines.yml", "tests/**", "scripts/**", "README.md"]
+
+variables:
+  catalog:           { description: "Target catalog: hxg_dev or hxg_prod (set per target)" }
+  warehouse_id:      { description: "SQL warehouse for persona tests", default: dd28f5eedb57a411 }
+  account_id:        { description: "Databricks account id", default: 8c81336f-b2c5-4d54-9f28-d1e01cfee93d }
+  account_host:      { default: "https://accounts.azuredatabricks.net" }
+  bootstrap_scope:   { description: "Secret scope holding the hx-bootstrap OAuth id/secret (one-time prerequisite)", default: hx_poc }
+  seed_sample_data:  { description: "Create the synthetic sample tables if they are missing", default: "true" }
+  alert_email:       { description: "Who is e-mailed when a governance job fails", default: "eena.agrawal@aaysinsight.com" }
+  nightly_pause:     { description: "UNPAUSED to schedule the nightly drift check", default: PAUSED }
+
+resources:
+  jobs:
+    governance_deploy:
+      name: "[${bundle.target}] Point 2 - UC design deploy (${var.catalog})"
+      description: "Creates the codified Unity Catalog design from governance/*.yaml and proves it"
+      max_concurrent_runs: 1
+      email_notifications: { on_failure: ["${var.alert_email}"] }
+      parameters:
+        - { name: bundle_root,       default: "${workspace.file_path}" }
+        - { name: catalog,           default: "${var.catalog}" }
+        - { name: dry_run,           default: "false" }
+        - { name: allow_destructive, default: "false" }
+        - { name: seed_sample_data,  default: "${var.seed_sample_data}" }
+        - { name: bootstrap_scope,   default: "${var.bootstrap_scope}" }
+        - { name: account_host,      default: "${var.account_host}" }
+        - { name: account_id,        default: "${var.account_id}" }
+        - { name: warehouse_id,      default: "${var.warehouse_id}" }
+      tasks:
+        - task_key: t00_identity
+          notebook_task: { notebook_path: ./jobs/00_apply_identity.py }
+        - task_key: t01_layout
+          depends_on: [{ task_key: t00_identity }]
+          notebook_task: { notebook_path: ./jobs/01_apply_layout.py }
+        - task_key: t02_tag_policies
+          depends_on: [{ task_key: t00_identity }]
+          notebook_task: { notebook_path: ./jobs/02_apply_tag_policies.py }
+        - task_key: t03_sample_data
+          depends_on: [{ task_key: t01_layout }]
+          notebook_task: { notebook_path: ./jobs/03_load_sample_data.py }
+        - task_key: t04_tag_assignments
+          depends_on: [{ task_key: t02_tag_policies }, { task_key: t03_sample_data }]
+          notebook_task: { notebook_path: ./jobs/04_apply_tag_assignments.py }
+        - task_key: t05_grants
+          depends_on: [{ task_key: t01_layout }]
+          notebook_task: { notebook_path: ./jobs/05_reconcile_grants.py }
+        - task_key: t06_functions
+          depends_on: [{ task_key: t01_layout }]
+          notebook_task: { notebook_path: ./jobs/06_deploy_udfs.py }
+        - task_key: t07_function_tests
+          depends_on: [{ task_key: t06_functions }]
+          notebook_task: { notebook_path: ./jobs/07_udf_unit_tests.py }
+        - task_key: t08_policies
+          depends_on: [{ task_key: t04_tag_assignments }, { task_key: t05_grants }, { task_key: t07_function_tests }]
+          notebook_task: { notebook_path: ./jobs/08_reconcile_policies.py }
+        - task_key: t09_persona_tests
+          depends_on: [{ task_key: t08_policies }]
+          notebook_task: { notebook_path: ./jobs/09_persona_access_tests.py }
+        - task_key: t10_drift
+          depends_on: [{ task_key: t09_persona_tests }]
+          notebook_task: { notebook_path: ./jobs/10_drift_check.py }
+      # no compute spec -> serverless jobs compute (required for ABAC)
+
+    governance_drift_nightly:
+      name: "[${bundle.target}] Point 2 - drift check (${var.catalog}, nightly)"
+      email_notifications: { on_failure: ["${var.alert_email}"] }
+      schedule: { quartz_cron_expression: "0 30 1 * * ?", timezone_id: Asia/Kolkata, pause_status: "${var.nightly_pause}" }
+      parameters:
+        - { name: bundle_root, default: "${workspace.file_path}" }
+        - { name: catalog,     default: "${var.catalog}" }
+      tasks:
+        - task_key: t10_drift
+          notebook_task: { notebook_path: ./jobs/10_drift_check.py }
+
+targets:
+  dev:
+    default: true
+    variables: { catalog: hxg_dev }
+    workspace:
+      root_path: /Workspace/Users/eena.agrawal@aaysinsight.com/.bundle/${bundle.name}/dev
+
+  prod:
+    mode: production
+    variables: { catalog: hxg_prod }
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/prod
+    # In CI/CD the prod jobs run as the pipeline identity: uncomment once hx-cicd exists (README, CI/CD setup)
+    # run_as: { service_principal_name: "<hx-cicd application id>" }

@@ -1,0 +1,33 @@
+# Pull request: offline rules + bundle validate + a PLAN on dev. Nothing changes in Databricks.
+name: point2-pr
+on:
+  pull_request: {}
+
+permissions: { contents: read }
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}                      # https://adb-<id>.<n>.azuredatabricks.net
+  DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}         # hx-cicd service principal (OAuth M2M)
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - run: python validate_governance.py --render build/        # fails the PR on any rule break
+      - uses: actions/upload-artifact@v4                             # exact policy SQL + role matrix for the reviewer
+        with: { name: rendered-governance, path: build/ }
+
+  plan-on-dev:
+    needs: rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate -t dev
+      - run: databricks bundle deploy   -t dev
+      - run: databricks bundle run      -t dev governance_deploy --params dry_run=true

@@ -1,0 +1,84 @@
+# ---------------------------------------------------------------------------
+# ABAC POLICIES (requirement: "policies kept in bundles") - defined once per catalog
+# Created by: jobs/08_reconcile_policies.py (create if missing; replace/drop only with allow_destructive=true)   Checked in CI by: validate_governance.py
+#
+# Reconcile semantics: every policy below is created/replaced; any policy on the catalog whose
+# name starts with `managed_prefix` but is NOT in this file is dropped. Policies made by hand
+# with another prefix are reported as drift, never touched.
+# `function` names refer to UDFs in governance/udfs.sql (deployed to <catalog>.gov).
+# ---------------------------------------------------------------------------
+managed_prefix: hxg_
+scope: catalog            # policies attach at catalog level (Databricks best practice: highest level)
+
+policies:
+  - name: hxg_mask_pii_name_address
+    type: column_mask
+    comment: "Redact names and street addresses for everyone without PII clearance"
+    function: mask_redact
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
+    match: "has_tag_value('pii', 'name') OR has_tag_value('pii', 'address')"
+
+  - name: hxg_mask_pii_email
+    type: column_mask
+    comment: "Partially mask e-mail addresses"
+    function: mask_email
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
+    match: "has_tag_value('pii', 'email')"
+
+  - name: hxg_mask_pii_phone
+    type: column_mask
+    comment: "Keep last 4 digits of phone numbers"
+    function: mask_phone
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
+    match: "has_tag_value('pii', 'phone')"
+
+  - name: hxg_mask_pii_national_id
+    type: column_mask
+    comment: "SSN / CPF / EU national id: keep last 4"
+    function: mask_last4
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
+    match: "has_tag_value('pii', 'national_id')"
+
+  - name: hxg_mask_pii_dob
+    type: column_mask
+    comment: "Generalise date of birth to year"
+    function: mask_dob
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
+    match: "has_tag_value('pii', 'dob')"
+
+  - name: hxg_mask_phi
+    type: column_mask
+    comment: "HIPAA: hide diagnosis and MRN from anyone without PHI clearance"
+    function: mask_phi
+    to: [account users]
+    except: [hxg_data_admins, hxg_etl_service, hxg_phi_readers]
+    match: "has_tag('phi')"
+
+  - name: hxg_rf_region_eu
+    type: row_filter
+    comment: "GDPR data residency: EU analysts see EU rows only"
+    function: filter_region
+    to: [hxg_analysts_eu]
+    match: "has_tag('geo_region')"
+    using_constants: ["EU"]
+
+  - name: hxg_rf_region_us
+    type: row_filter
+    comment: "US analysts see US rows only"
+    function: filter_region
+    to: [hxg_analysts_us]
+    match: "has_tag('geo_region')"
+    using_constants: ["US"]
+
+  - name: hxg_rf_region_br
+    type: row_filter
+    comment: "LGPD: Brazil analysts see BR rows only"
+    function: filter_region
+    to: [hxg_analysts_br]
+    match: "has_tag('geo_region')"
+    using_constants: ["BR"]
