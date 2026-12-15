@@ -21,6 +21,7 @@ catalog_grants:
   hxg_dev:
     hxg_data_engineers:  [ALL PRIVILEGES]
     hxg_etl_service:     [ALL PRIVILEGES]
+    hxg_analysts_eu:     [USE CATALOG]
 
 schema_grants:
   hxg_prod.raw:
