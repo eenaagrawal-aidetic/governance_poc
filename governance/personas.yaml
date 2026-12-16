@@ -19,7 +19,7 @@
 identity_source: entra
 persona_secret_scope: hxg_personas
 
-admin_members: [deployer, hx-bootstrap]
+admin_members: [deployer, bootstrap]
 
 groups:
   # ---- role groups: what you DO (drive GRANTs) ----

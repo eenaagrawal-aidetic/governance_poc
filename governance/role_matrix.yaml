@@ -21,7 +21,6 @@ catalog_grants:
   hxg_dev:
     hxg_data_engineers:  [ALL PRIVILEGES]
     hxg_etl_service:     [ALL PRIVILEGES]
-    hxg_analysts_eu:     [USE CATALOG]
 
 schema_grants:
   hxg_prod.raw:
@@ -50,8 +49,6 @@ schema_grants:
     hxg_data_scientists: [USE SCHEMA, SELECT]
   hxg_prod.gov:
     hxg_auditors:        [USE SCHEMA, SELECT]
-  hxg_dev.raw:
-    hxg_analysts_eu:     [USE SCHEMA, SELECT]
 
 external_grants:
   - { securable: CATALOG system,        principal: hxg_auditors, privileges: [USE CATALOG] }

@@ -8,11 +8,11 @@
 # MAGIC | Step | Creates |
 # MAGIC |---|---|
 # MAGIC | A. Groups | every `hxg_*` account group, assigned to this workspace; role groups get workspace + SQL entitlements |
-# MAGIC | B. Stewards | the deployer (person or `hx-cicd`) and `hx-bootstrap` become members of the owner group `hxg_data_admins` |
+# MAGIC | B. Stewards | the deployer (a person, or the CI/CD service principal) and bootstrap become members of the owner group `hxg_data_admins` |
 # MAGIC | C. SCIM from Entra ID | each Entra group (`idp_group`) is **nested** inside its `hxg_*` group and **assigned** to this workspace. People and their membership stay in Entra |
 # MAGIC | D. Personas | each test identity (service principal) with its own OAuth secret in scope `hxg_personas`, its groups, entitlements and warehouse access |
 # MAGIC
-# MAGIC Account-level calls use the `hx-bootstrap` service principal (account admin, the one-time prerequisite).
+# MAGIC Account-level calls use the bootstrap service principal (account admin, the one-time prerequisite).
 # MAGIC With `dry_run = true` it only prints the plan.
 
 # COMMAND ----------
@@ -36,7 +36,7 @@ def param(name, default):
 
 personas  = gov_lib.load(f"{root}/governance", "personas.yaml")
 dry_run   = param("dry_run", "false").lower() == "true"
-boot      = param("bootstrap_scope", "hx_poc")
+boot      = param("bootstrap_scope", "helix_poc")
 wh        = param("warehouse_id", "")
 p_scope   = personas["persona_secret_scope"]
 
@@ -123,7 +123,7 @@ for g in personas["groups"]:
 
 # COMMAND ----------
 
-# DBTITLE 1,B. Stewards: deployer + hx-bootstrap in the owner group
+# DBTITLE 1,B. Stewards: deployer + bootstrap in the owner group
 admins = groups.get("hxg_data_admins")
 boot_app = dbutils.secrets.get(boot, "bootstrap-client-id")
 me = w.current_user.me()
@@ -134,7 +134,7 @@ for who in personas.get("admin_members", []):
              first(a.users.list(filter=f'userName eq "{me.user_name}"'))
         label = f"deployer ({me.user_name})"
     else:
-        pr = first(a.service_principals.list(filter=f'applicationId eq "{boot_app}"')) if who == "hx-bootstrap" else \
+        pr = first(a.service_principals.list(filter=f'applicationId eq "{boot_app}"')) if who == "bootstrap" else \
              first(a.service_principals.list(filter=f'displayName eq "{who}"'))
         label = who
     if pr is None or admins is None:
@@ -143,7 +143,7 @@ for who in personas.get("admin_members", []):
         plan.append(("B stewards", "NO CHANGE", label, "already in hxg_data_admins"))
     else:
         act("B stewards", "ADD MEMBER", label, "hxg_data_admins", lambda i=pr.id: add_member(admins, i))
-    if who == "hx-bootstrap":   # catalog isolation / binding calls need a workspace admin identity
+    if who == "bootstrap":   # catalog isolation / binding calls need a workspace admin identity
         act("B stewards", "ENSURE WORKSPACE ADMIN", label, "needed for catalog isolation", lambda i=pr.id: assign(i, admin=True))
 
 # COMMAND ----------

@@ -6,7 +6,7 @@
 # MAGIC
 # MAGIC **Fix vs. the first version:** the job's own runtime token may not call `UpdateCatalog`
 # MAGIC (`Unauthorized token type db-internal`). Ownership is therefore set with SQL, and isolation +
-# MAGIC workspace binding use the `hx-bootstrap` service principal (OAuth, secrets in the scope).
+# MAGIC workspace binding use the bootstrap service principal (OAuth, secrets in the scope).
 # MAGIC `dry_run=true` changes nothing and prints the plan.
 
 # COMMAND ----------
@@ -29,7 +29,7 @@ def param(name, default):
 
 catalog = dbutils.widgets.get("catalog")
 dry_run = param("dry_run", "false").lower() == "true"
-scope   = param("bootstrap_scope", "hx_poc")   # hx-bootstrap (workspace admin) for isolation + binding
+scope   = param("bootstrap_scope", "helix_poc")   # bootstrap (workspace admin) for isolation + binding
 cfg = next(c for c in gov_lib.load(f"{root}/governance", "catalogs.yaml")["catalogs"] if c["name"] == catalog)
 w = WorkspaceClient()
 wid = w.get_workspace_id()
@@ -76,7 +76,7 @@ if not dry_run:
 
 # COMMAND ----------
 
-# 3. Isolation + workspace bindings (prod) via hx-bootstrap
+# 3. Isolation + workspace bindings (prod) via bootstrap
 def admin_client():
     return WorkspaceClient(host=w.config.host, auth_type="oauth-m2m",
                            client_id=dbutils.secrets.get(scope, "bootstrap-client-id"),
@@ -91,7 +91,7 @@ if cfg["isolation_mode"] == "ISOLATED":
         plan.append(("SET ISOLATED + BIND", f"{catalog} -> {[x['workspace_id'] for x in want]}"))
     if not dry_run:
         last_error = None
-        for who, client in (("job identity", w), ("hx-bootstrap", None)):
+        for who, client in (("job identity", w), ("bootstrap", None)):
             try:
                 c = client or admin_client()
                 c.api_client.do("PATCH", f"/api/2.1/unity-catalog/bindings/catalog/{catalog}", body={"add": want})
@@ -110,5 +110,5 @@ declared = {s["name"] for s in cfg["schemas"]} | {"information_schema", "default
 live = {r[0] for r in spark.sql(f"SHOW SCHEMAS IN {catalog}").collect()} if not (dry_run and catalog not in live_schemas) else set()
 print("Schemas not in YAML (drift, not deleted):", sorted(live - declared) or "none")
 display(spark.createDataFrame(plan or [("NO CHANGE", catalog)], "action string, target string"))
-assert isolation_ok, ("Could not set ISOLATED / workspace binding. Make sure hx-bootstrap is workspace admin and a member "
+assert isolation_ok, ("Could not set ISOLATED / workspace binding. Make sure bootstrap is workspace admin and a member "
                       "of hxg_data_admins (task 00_apply_identity does this), then re-run.")

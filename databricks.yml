@@ -26,7 +26,7 @@ variables:
   warehouse_id:      { description: "SQL warehouse for persona tests", default: dd28f5eedb57a411 }
   account_id:        { description: "Databricks account id", default: 8c81336f-b2c5-4d54-9f28-d1e01cfee93d }
   account_host:      { default: "https://accounts.azuredatabricks.net" }
-  bootstrap_scope:   { description: "Secret scope holding the hx-bootstrap OAuth id/secret (one-time prerequisite)", default: hx_poc }
+  bootstrap_scope:   { description: "Secret scope holding the bootstrap service principal OAuth id/secret (one-time prerequisite)", default: helix_poc }
   seed_sample_data:  { description: "Create the synthetic sample tables if they are missing", default: "true" }
   alert_email:       { description: "Who is e-mailed when a governance job fails", default: "eena.agrawal@aaysinsight.com" }
   nightly_pause:     { description: "UNPAUSED to schedule the nightly drift check", default: PAUSED }
