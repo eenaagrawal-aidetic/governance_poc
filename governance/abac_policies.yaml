@@ -17,7 +17,7 @@ policies:
     function: mask_redact
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
-    match: "has_tag_value('pii', 'name') OR has_tag_value('pii', 'address')"
+    match: "has_tag_value('hxg_pii', 'name') OR has_tag_value('hxg_pii', 'address')"
 
   - name: hxg_mask_pii_email
     type: column_mask
@@ -25,7 +25,7 @@ policies:
     function: mask_email
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
-    match: "has_tag_value('pii', 'email')"
+    match: "has_tag_value('hxg_pii', 'email')"
 
   - name: hxg_mask_pii_phone
     type: column_mask
@@ -33,7 +33,7 @@ policies:
     function: mask_phone
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
-    match: "has_tag_value('pii', 'phone')"
+    match: "has_tag_value('hxg_pii', 'phone')"
 
   - name: hxg_mask_pii_national_id
     type: column_mask
@@ -41,7 +41,7 @@ policies:
     function: mask_last4
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
-    match: "has_tag_value('pii', 'national_id')"
+    match: "has_tag_value('hxg_pii', 'national_id')"
 
   - name: hxg_mask_pii_dob
     type: column_mask
@@ -49,7 +49,7 @@ policies:
     function: mask_dob
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_pii_readers]
-    match: "has_tag_value('pii', 'dob')"
+    match: "has_tag_value('hxg_pii', 'dob')"
 
   - name: hxg_mask_phi
     type: column_mask
@@ -57,14 +57,14 @@ policies:
     function: mask_phi
     to: [account users]
     except: [hxg_data_admins, hxg_etl_service, hxg_phi_readers]
-    match: "has_tag('phi')"
+    match: "has_tag('hxg_phi')"
 
   - name: hxg_rf_region_eu
     type: row_filter
     comment: "GDPR data residency: EU analysts see EU rows only"
     function: filter_region
     to: [hxg_analysts_eu]
-    match: "has_tag('geo_region')"
+    match: "has_tag('hxg_geo_region')"
     using_constants: ["EU"]
 
   - name: hxg_rf_region_us
@@ -72,7 +72,7 @@ policies:
     comment: "US analysts see US rows only"
     function: filter_region
     to: [hxg_analysts_us]
-    match: "has_tag('geo_region')"
+    match: "has_tag('hxg_geo_region')"
     using_constants: ["US"]
 
   - name: hxg_rf_region_br
@@ -80,5 +80,5 @@ policies:
     comment: "LGPD: Brazil analysts see BR rows only"
     function: filter_region
     to: [hxg_analysts_br]
-    match: "has_tag('geo_region')"
+    match: "has_tag('hxg_geo_region')"
     using_constants: ["BR"]

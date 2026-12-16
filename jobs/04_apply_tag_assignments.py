@@ -65,7 +65,7 @@ existing = {(r.schema_name, r.table_name, r.column_name.lower(), r.tag_name): r.
 
 applied = skipped = removed = 0
 kept = []
-GOVERNED_COLUMN_TAGS = ("pii", "phi", "geo_region")
+GOVERNED_COLUMN_TAGS = tuple({r["tag"] for r in rules["column_rules"]})   # hxg_pii, hxg_phi, hxg_geo_region
 for c in cols:
     tbl, col = f"{c.table_schema}.{c.table_name}", c.column_name.lower()
     # overrides: value null = this tag must NOT be on the column

@@ -1,34 +1,39 @@
 # ---------------------------------------------------------------------------
 # GOVERNED TAG TAXONOMY (requirement: "governed tags")
-# Created by: jobs/02_apply_tag_policies.py. Tag policies are account-wide: the job adds missing keys/values, never removes one.
+# Created by: jobs/02_apply_tag_policies.py. Tag policies are account-wide, so Point 2 uses its OWN keys (hxg_*), separate from
+# Points 1, 3, 4, 5 (pii, phi, ...). The identity that runs the job creates them and becomes their manager; only
+# hxg_data_admins may assign them. The job adds missing keys/values, never removes one.
 #   assigners: only these groups may ASSIGN the tag (tag policy rule set, set by the job)
 #   propagate: informational (tag propagation is part of Point 3)
 # ---------------------------------------------------------------------------
 governed_tags:
-  - key: pii
+  - key: hxg_pii
     description: "Direct personal identifiers (GDPR Art.4(1) / LGPD Art.5(I) / HIPAA identifiers)"
     values: [name, email, phone, national_id, dob, address]
     assigners: [hxg_data_admins]
     propagate: true
-  - key: phi
+  - key: hxg_phi
     description: "Protected health information (HIPAA) / special-category health data (GDPR Art.9, LGPD Art.11)"
     values: [diagnosis, mrn, clinical_note]
     assigners: [hxg_data_admins]
     propagate: true
-  - key: geo_region
+  - key: hxg_geo_region
     description: "Marks the data-residency region column; drives row filters"
     values: [region]
     assigners: [hxg_data_admins]
     propagate: true
-  - key: data_classification
+  - key: hxg_data_classification
     description: "Securable sensitivity level"
     values: [public, internal, confidential, restricted]
+    assigners: [hxg_data_admins]
     propagate: false
-  - key: data_domain
+  - key: hxg_data_domain
     description: "Owning business domain"
     values: [customer, clinical, analytics, governance, acquisition, ai]
+    assigners: [hxg_data_admins]
     propagate: false
-  - key: regulation
+  - key: hxg_regulation
     description: "Regulation in scope for the securable"
     values: [gdpr, lgpd, hipaa, multi]
+    assigners: [hxg_data_admins]
     propagate: false

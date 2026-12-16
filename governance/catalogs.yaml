@@ -14,13 +14,13 @@ catalogs:
     isolation_mode: ISOLATED
     bindings:                      # trial: the one workspace. Target: prod read-write + analytics workspace read-only
       - { workspace: current, binding_type: BINDING_TYPE_READ_WRITE }
-    tags: { data_classification: confidential, regulation: multi }
+    tags: { hxg_data_classification: confidential, hxg_regulation: multi }
     schemas:
-      - { name: raw,       comment: "Bronze: data as received from source systems (CRM, EHR, claims).", tags: { data_classification: restricted } }
-      - { name: customer,  comment: "Silver: cleaned member master. Contains PII.", tags: { data_domain: customer, data_classification: restricted } }
-      - { name: clinical,  comment: "Silver: encounters. Contains PHI (HIPAA) / special-category data (GDPR Art.9).", tags: { data_domain: clinical, data_classification: restricted } }
-      - { name: analytics, comment: "Gold: aggregated KPIs and de-identified features for BI and data science.", tags: { data_domain: analytics, data_classification: internal } }
-      - { name: gov,       comment: "Governance objects: masking / row-filter functions, drift log.", tags: { data_domain: governance, data_classification: internal } }
+      - { name: raw,       comment: "Bronze: data as received from source systems (CRM, EHR, claims).", tags: { hxg_data_classification: restricted } }
+      - { name: customer,  comment: "Silver: cleaned member master. Contains PII.", tags: { hxg_data_domain: customer, hxg_data_classification: restricted } }
+      - { name: clinical,  comment: "Silver: encounters. Contains PHI (HIPAA) / special-category data (GDPR Art.9).", tags: { hxg_data_domain: clinical, hxg_data_classification: restricted } }
+      - { name: analytics, comment: "Gold: aggregated KPIs and de-identified features for BI and data science.", tags: { hxg_data_domain: analytics, hxg_data_classification: internal } }
+      - { name: gov,       comment: "Governance objects: masking / row-filter functions, drift log.", tags: { hxg_data_domain: governance, hxg_data_classification: internal } }
 
   - name: hxg_dev
     environment: dev
@@ -28,10 +28,10 @@ catalogs:
     comment: "Helix Health - DEVELOPMENT (governed from Git). Synthetic data only. Every change is applied here first."
     isolation_mode: OPEN
     bindings: []
-    tags: { data_classification: internal }
+    tags: { hxg_data_classification: internal }
     schemas:
       - { name: raw,       comment: "Dev bronze",            tags: {} }
-      - { name: customer,  comment: "Dev silver - customer", tags: { data_domain: customer } }
-      - { name: clinical,  comment: "Dev silver - clinical", tags: { data_domain: clinical } }
-      - { name: analytics, comment: "Dev gold",              tags: { data_domain: analytics } }
-      - { name: gov,       comment: "Dev governance functions - policies are tested here first", tags: { data_domain: governance } }
+      - { name: customer,  comment: "Dev silver - customer", tags: { hxg_data_domain: customer } }
+      - { name: clinical,  comment: "Dev silver - clinical", tags: { hxg_data_domain: clinical } }
+      - { name: analytics, comment: "Dev gold",              tags: { hxg_data_domain: analytics } }
+      - { name: gov,       comment: "Dev governance functions - policies are tested here first", tags: { hxg_data_domain: governance } }

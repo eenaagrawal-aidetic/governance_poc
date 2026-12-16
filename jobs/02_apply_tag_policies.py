@@ -70,5 +70,5 @@ display(spark.createDataFrame(rows, "tag string, action string, allowed_values s
 # COMMAND ----------
 
 live = {p["tag_key"] for p in w.api_client.do("GET", "/api/2.1/tag-policies").get("tag_policies", [])}
-extra = sorted(k for k in live - {t["key"] for t in tags} if not k.startswith(gov_lib.SYSTEM_TAG_PREFIXES))
-print("Governed tags in account but not in YAML (excluding Databricks system tags):", extra or "none")
+extra = sorted(k for k in live - {t["key"] for t in tags} if k.startswith("hxg_"))
+print("Point 2 (hxg_*) governed tags in the account but not in YAML:", extra or "none")

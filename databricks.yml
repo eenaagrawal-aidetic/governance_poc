@@ -6,7 +6,7 @@
 #   01 layout      catalog, schemas, comments, group owners, prod ISOLATED + bound to the workspace
 #   02 tags        governed tag policies (allowed values, who may assign)
 #   03 sample data small synthetic dataset, only for tables that don't exist (seed_sample_data)
-#   04 classify    column tags from classification rules (pii / phi / geo_region)
+#   04 classify    column tags from classification rules (hxg_pii / hxg_phi / hxg_geo_region)
 #   05 grants      role matrix (RBAC)
 #   06-07 funcs    masking / row-filter functions + unit tests
 #   08 policies    ABAC column masks and row filters

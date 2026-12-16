@@ -8,19 +8,19 @@
 in_scope_schemas: [raw, customer, clinical, analytics]
 
 column_rules:
-  - { columns: [first_name, last_name, full_name, patient_name], tag: pii,        value: name }
-  - { columns: [email, email_address, contact_email],            tag: pii,        value: email }
-  - { columns: [phone, phone_number, mobile, contact_phone],     tag: pii,        value: phone }
-  - { columns: [national_id, ssn, cpf, passport_no],             tag: pii,        value: national_id }
-  - { columns: [dob, date_of_birth, birth_date],                 tag: pii,        value: dob }
-  - { columns: [address, street_address, home_address],          tag: pii,        value: address }
-  - { columns: [diagnosis_code, diagnosis_desc, icd10],          tag: phi,        value: diagnosis }
-  - { columns: [mrn, medical_record_number],                     tag: phi,        value: mrn }
-  - { columns: [clinical_notes, visit_notes],                    tag: phi,        value: clinical_note }
-  - { columns: [region, residency_region],                       tag: geo_region, value: region }
+  - { columns: [first_name, last_name, full_name, patient_name], tag: hxg_pii,        value: name }
+  - { columns: [email, email_address, contact_email],            tag: hxg_pii,        value: email }
+  - { columns: [phone, phone_number, mobile, contact_phone],     tag: hxg_pii,        value: phone }
+  - { columns: [national_id, ssn, cpf, passport_no],             tag: hxg_pii,        value: national_id }
+  - { columns: [dob, date_of_birth, birth_date],                 tag: hxg_pii,        value: dob }
+  - { columns: [address, street_address, home_address],          tag: hxg_pii,        value: address }
+  - { columns: [diagnosis_code, diagnosis_desc, icd10],          tag: hxg_phi,        value: diagnosis }
+  - { columns: [mrn, medical_record_number],                     tag: hxg_phi,        value: mrn }
+  - { columns: [clinical_notes, visit_notes],                    tag: hxg_phi,        value: clinical_note }
+  - { columns: [region, residency_region],                       tag: hxg_geo_region, value: region }
 
 # De-identified gold columns must never carry pii/phi (jobs/03 removes inherited tags here).
 # value: null = never tag this column with this tag key.
 overrides:
-  - { table: analytics.member_features_deid, column: age_band,     tag: pii, value: null }
-  - { table: analytics.member_features_deid, column: chronic_flag, tag: phi, value: null }
+  - { table: analytics.member_features_deid, column: age_band,     tag: hxg_pii, value: null }
+  - { table: analytics.member_features_deid, column: chronic_flag, tag: hxg_phi, value: null }

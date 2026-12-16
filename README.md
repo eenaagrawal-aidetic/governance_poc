@@ -15,9 +15,9 @@ and once for `hxg_prod`.
 |---|---|---|
 | 00 Identity | `jobs/00_apply_identity` | 10 account groups `hxg_*`; the 9 Entra ID groups `SG-DBX-HX-*` added to the workspace and nested into the matching `hxg_*` group; 7 test identities `hxg-sp-*` with their OAuth secrets in scope `hxg_personas`; the deployer and the admin service principal added to `hxg_data_admins` |
 | 01 Layout | `jobs/01_apply_layout` | catalog `hxg_dev` (open) or `hxg_prod` (isolated, bound to this workspace), owned by `hxg_data_admins`; schemas `raw`, `customer`, `clinical`, `analytics`, `gov` with comments and tags |
-| 02 Tag policies | `jobs/02_apply_tag_policies` | 6 governed tags: `pii`, `phi`, `geo_region`, `data_classification`, `data_domain`, `regulation` (account-wide) |
+| 02 Tag policies | `jobs/02_apply_tag_policies` | Point 2's own 6 governed tags: `hxg_pii`, `hxg_phi`, `hxg_geo_region`, `hxg_data_classification`, `hxg_data_domain`, `hxg_regulation`. The identity running the job creates them (and so manages them); only `hxg_data_admins` may assign them |
 | 03 Sample data | `jobs/03_load_sample_data` | 5 synthetic tables: `raw.members_raw`, `customer.members`, `clinical.encounters`, `analytics.encounter_kpis_monthly`, `analytics.member_features_deid` (only if missing) |
-| 04 Tag assignments | `jobs/04_apply_tag_assignments` | column tags from `classification_rules.yaml` (which columns are PII / PHI / region) |
+| 04 Tag assignments | `jobs/04_apply_tag_assignments` | catalog and schema tags from `catalogs.yaml`; column tags from `classification_rules.yaml` (which columns are PII / PHI / region) |
 | 05 Grants | `jobs/05_reconcile_grants` | permissions per group from `role_matrix.yaml` (RBAC) |
 | 06 Functions | `jobs/06_deploy_udfs` | 7 functions in `gov`: `mask_email`, `mask_phone`, `mask_last4`, `mask_redact`, `mask_dob`, `mask_phi`, `filter_region` |
 | 07 Function tests | `jobs/07_udf_unit_tests` | nothing — checks every function returns what it should |
@@ -29,6 +29,12 @@ The deploy also creates two jobs per target: the deploy job, and a nightly drift
 
 **Totals for dev + prod:** 2 catalogs, 10 schemas, 12 tables, 14 functions, 18 policies, 10 groups,
 7 test identities, 1 secret scope, 6 governed tags, 9 Entra groups added to the workspace, 4 jobs.
+
+**Fully separate from Points 1, 3, 4, 5.** Everything Point 2 creates has its own `hxg` name: catalogs, groups,
+test identities, secret scope, functions, policies **and governed tags** (`hxg_*`, not the `pii` / `phi` / … keys of
+Point 1). Governed tags are account-wide and only their manager can let others assign them, so sharing Point 1's tags
+would make the CI/CD identity depend on whoever ran Point 1. The only shared prerequisites are the admin service
+principal and its two secrets in `helix_poc`, the SQL warehouse, and the Entra ID groups.
 
 **Safe by default:** missing things are always created. Nothing is revoked, dropped, replaced or untagged unless
 the run has `allow_destructive = true`. A run with `dry_run = true` only prints the plan.
@@ -139,9 +145,10 @@ There is no teardown job for Point 2. To reset, as a workspace / account admin:
 2. Delete the bundle folders: `/Workspace/Shared/.bundle/hxg_uc_design` and `.bundle/hxg_uc_design` in your user folder.
 3. `DROP CATALOG hxg_dev CASCADE; DROP CATALOG hxg_prod CASCADE;`
 4. Delete the secret scope `hxg_personas`.
-5. In the Account console, delete the 10 `hxg_*` groups and the 7 `hxg-sp-*` service principals.
+5. Delete the 6 `hxg_*` governed tags (Catalog Explorer → Governed tags).
+6. In the Account console, delete the 10 `hxg_*` groups and the 7 `hxg-sp-*` service principals.
    (Remove the `SG-DBX-HX-*` groups from the workspace only if you want to show step 00 adding them again.)
-6. Deploy again.
+7. Deploy again.
 
 Delete the jobs **and** the bundle folders together. If only the folders are deleted, the next deploy does not
 know the old jobs and creates duplicates next to them.
@@ -157,4 +164,5 @@ know the old jobs and creates duplicates next to them.
 | `MISSING in account` for an `SG-DBX-HX-*` group | prerequisite 6: the Entra ID group is not synced to the Databricks account yet |
 | prod waits forever | GitHub → Actions → the run → **Review deployments** (prerequisite 8, environment `prod`) |
 | persona test fails right after the first deploy | group membership takes a few minutes to reach the workspace: run the job again |
+| `not authorized to update the tag assignment for the following tag policies` | the `hxg_*` tag was created by another identity: give `hxg_data_admins` the Manage permission on it (Catalog Explorer → Governed tags → the tag → Permissions), or delete the tag and run the job again so it is recreated by the job |
 | step 10 fails | real drift: see `gov.governance_drift_log` (section *Showing drift*) |
